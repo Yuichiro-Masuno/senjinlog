@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>senjinlog</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600;700&family=Noto+Sans+JP:wght@300;400;500&display=swap');
+
+:root {
+  --ink: #1a1a2e;
+  --ink-light: #4a4a6a;
+  --paper: #f5f0e8;
+  --paper-dark: #ede5d0;
+  --accent: #5a2d0c;
+  --accent-light: #7a4020;
+  --gold: #c9a84c;
+  --border: #d4c5a9;
+  --white: #fdfaf5;
+  --shadow: rgba(26,26,46,0.12);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { overflow-x: hidden; max-width: 100vw; }
+
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100vh;
+}
+
+header {
+  background: var(--ink);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 12px var(--shadow);
+}
+header h1 {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 1.4rem;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+}
+header span { font-size: 0.75rem; color: var(--border); }
+
+.tabs {
+  display: flex;
+  background: var(--ink);
+  border-top: 1px solid #2a2a4e;
+}
+.tab {
+  flex: 1;
+  padding: 10px 4px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--border);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+.tab.active { color: var(--gold); border-bottom: 2px solid var(--gold); }
+
+main { padding: 16px; max-width: 640px; margin: 0 auto; }
+
+.view { display: none; }
+.view.active { display: block; }
+
+.card {
+  background: var(--white);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px var(--shadow);
+}
+.card-title {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--ink-light);
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+input[type="text"], textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 0.85rem;
+  background: var(--white);
+  color: var(--ink);
+  margin-bottom: 10px;
+  transition: border-color 0.2s;
+}
+input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+textarea { resize: vertical; min-height: 100px; }
+
+/* 今日の一言 */
+.today-card {
+  background: var(--ink);
+  border-radius: 12px;
+  padding: 24px 20px 16px;
+  margin-bottom: 16px;
+  position: relative;
+  overflow: hidden;
+}
+.today-card::before {
+  content: '「';
+  position: absolute;
+  top: -10px;
+  left: 12px;
+  font-family: 'Noto Serif JP', serif;
+  font-size: 5rem;
+  color: rgba(201,168,76,0.12);
+  line-height: 1;
+  pointer-events: none;
+}
+.today-label {
+  font-size: 0.68rem;
+  color: var(--gold);
+  letter-spacing: 0.1em;
+  margin-bottom: 14px;
+  font-family: 'Noto Serif JP', serif;
+}
+.today-text {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 1rem;
+  line-height: 1.9;
+  color: var(--white);
+  margin-bottom: 14px;
+}
+.today-author {
+  font-size: 0.8rem;
+  color: var(--gold);
+  text-align: right;
+  margin-bottom: 4px;
+}
+.today-source {
+  font-size: 0.7rem;
+  color: var(--border);
+  text-align: right;
+  margin-bottom: 12px;
+}
+.today-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.today-tag {
+  font-size: 0.68rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(201,168,76,0.15);
+  color: var(--gold);
+  border: 1px solid rgba(201,168,76,0.3);
+}
+.btn-shuffle {
+  width: 100%;
+  padding: 10px;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  color: var(--paper);
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.btn-shuffle:hover { background: rgba(255,255,255,0.14); }
+
+/* List */
+.teaching-item {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: 0 1px 3px var(--shadow);
+}
+.teaching-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+.teaching-text {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 0.92rem;
+  line-height: 1.65;
+  margin-bottom: 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.teaching-meta { font-size: 0.72rem; color: var(--ink-light); margin-bottom: 6px; }
+.teaching-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.tag {
+  font-size: 0.68rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--paper-dark);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.tag:hover { background: var(--accent); color: var(--white); }
+.tag.active-filter { background: var(--accent); color: var(--white); }
+
+/* Search */
+.search-wrap { position: relative; margin-bottom: 8px; }
+.search-wrap input { padding-left: 34px; margin-bottom: 0; }
+.search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 0.85rem; color: var(--ink-light); }
+
+/* Active filter tags */
+.active-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.active-filter-tag {
+  font-size: 0.72rem;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.active-filter-tag button {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.7);
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 0;
+  line-height: 1;
+}
+
+/* Pagination */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px 0 8px;
+}
+.btn-page {
+  padding: 7px 16px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 0.8rem;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-page:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.btn-page:disabled { opacity: 0.35; cursor: default; }
+.page-info { font-size: 0.78rem; color: var(--ink-light); }
+
+/* Empty */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--ink-light);
+  font-size: 0.85rem;
+}
+.empty-icon { font-size: 3rem; margin-bottom: 12px; }
+
+/* Buttons */
+.btn-submit {
+  width: 100%;
+  padding: 14px;
+  background: var(--accent);
+  color: var(--white);
+  border: none;
+  border-radius: 8px;
+  font-family: 'Noto Serif JP', serif;
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: background 0.2s;
+}
+.btn-submit:hover { background: var(--accent-light); }
+.btn-remove {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--ink-light);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 0.7rem;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+}
+.btn-remove:hover { border-color: #8b1a1a; color: #8b1a1a; }
+.btn-add {
+  width: 100%;
+  padding: 9px;
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--ink-light);
+  font-size: 0.8rem;
+  cursor: pointer;
+  font-family: 'Noto Sans JP', sans-serif;
+  transition: all 0.15s;
+  margin-top: 6px;
+}
+.btn-add:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Modal */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(26,26,46,0.55);
+  z-index: 150;
+  align-items: flex-end;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--white);
+  width: 100%;
+  max-width: 640px;
+  border-radius: 16px 16px 0 0;
+  padding: 20px;
+  max-height: 88vh;
+  overflow-y: auto;
+}
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-title {
+  font-family: 'Noto Serif JP', serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.btn-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--ink-light); }
+.d-label { font-size: 0.7rem; color: var(--ink-light); margin-bottom: 2px; font-weight: 500; }
+.d-value { font-size: 0.88rem; margin-bottom: 12px; line-height: 1.7; }
+
+/* Confirm */
+.confirm-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(26,26,46,0.55);
+  z-index: 400;
+  align-items: center;
+  justify-content: center;
+}
+.confirm-overlay.open { display: flex; }
+.confirm-dialog {
+  background: var(--white);
+  border-radius: 12px;
+  padding: 24px 20px 16px;
+  width: 280px;
+  box-shadow: 0 8px 32px var(--shadow);
+}
+.confirm-msg { font-size: 0.88rem; color: var(--ink); line-height: 1.6; margin-bottom: 18px; text-align: center; }
+.confirm-btns { display: flex; gap: 8px; }
+.confirm-cancel {
+  flex: 1; padding: 10px; background: none;
+  border: 1px solid var(--border); border-radius: 6px;
+  font-family: 'Noto Sans JP', sans-serif; font-size: 0.85rem;
+  color: var(--ink-light); cursor: pointer;
+}
+.confirm-ok {
+  flex: 1; padding: 10px; background: #8b1a1a;
+  border: none; border-radius: 6px;
+  font-family: 'Noto Sans JP', sans-serif; font-size: 0.85rem;
+  color: var(--white); cursor: pointer;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--ink);
+  color: var(--gold);
+  padding: 10px 24px;
+  border-radius: 24px;
+  font-size: 0.82rem;
+  font-family: 'Noto Serif JP', serif;
+  z-index: 300;
+  transition: transform 0.3s ease;
+  pointer-events: none;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>先人の教え</h1>
+  <span>senjinlog</span>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('today')">✨ 今日の一言</div>
+  <div class="tab" onclick="switchTab('list')">📜 一覧</div>
+  <div class="tab" onclick="switchTab('new')">＋ 登録</div>
+</div>
+
+<main>
+
+<!-- ─── TODAY ─── -->
+<div id="view-today" class="view active">
+  <div id="today-card-wrap"></div>
+</div>
+
+<!-- ─── LIST ─── -->
+<div id="view-list" class="view">
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="search-input" placeholder="キーワードで検索…" oninput="onSearch()">
+  </div>
+  <div class="active-filters" id="active-filters"></div>
+  <div id="teachings-list"></div>
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<!-- ─── NEW/EDIT ─── -->
+<div id="view-new" class="view">
+  <div class="card">
+    <div class="card-title" id="form-title">📝 新しい教えを登録</div>
+
+    <label>教えのテキスト <span style="color:#c0392b;font-size:0.7rem;">※必須</span></label>
+    <textarea id="f-text" placeholder="先人の言葉をそのまま、または要約して"></textarea>
+
+    <label>お名前</label>
+    <input type="text" id="f-author" placeholder="例：千葉周作、宮本武蔵">
+
+    <label>出典</label>
+    <input type="text" id="f-source" placeholder="例：剣道修行、稽古中、書籍名">
+
+    <label>ハッシュタグ <span style="font-size:0.68rem;color:var(--ink-light);">（読点「、」または空白で区切る）</span></label>
+    <input type="text" id="f-tags" placeholder="例：攻め、足捌き、心構え">
+    <div id="tag-preview" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px;margin-bottom:10px;"></div>
+  </div>
+
+  <button class="btn-submit" id="btn-submit" onclick="saveTeaching()">登録する</button>
+  <button class="btn-add" id="btn-back-to-list" style="display:none;" onclick="switchTab('list')">← 一覧に戻る</button>
+</div>
+
+</main>
+
+<!-- ─── DETAIL MODAL ─── -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<!-- ─── CONFIRM ─── -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-dialog">
+    <div class="confirm-msg" id="confirm-msg"></div>
+    <div class="confirm-btns">
+      <button class="confirm-cancel" id="confirm-cancel">キャンセル</button>
+      <button class="confirm-ok" id="confirm-ok">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── SUPABASE ───
+const SUPABASE_URL = 'https://hnkncnqktdftxuupvypp.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhua25jbnFrdGRmdHh1dXB2eXBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3MjI3MTAsImV4cCI6MjA4OTI5ODcxMH0.QX75EilYZ2oj-IcUgxJniIrxhZHV3nhGI14fq-sS0F8';
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ─── STATE ───
+let teachings = [];
+let filteredTeachings = [];
+let currentPage = 1;
+const PAGE_SIZE = 10;
+let activeTagFilters = [];
+let searchQuery = '';
+let editingId = null;
+let todayIndex = 0;
+
+// ─── INIT ───
+async function init() {
+  await syncFromSupabase();
+  renderToday();
+}
+
+async function syncFromSupabase() {
+  try {
+    showToast('同期中…');
+    const { data, error } = await sb
+      .from('senjin_teachings')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    teachings = data || [];
+    applyFilters();
+    showToast('同期完了');
+  } catch(e) {
+    showToast('オフラインモード');
+  }
+}
+
+// ─── TABS ───
+function switchTab(tab) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('view-' + tab).classList.add('active');
+  const idx = ['today', 'list', 'new'].indexOf(tab);
+  document.querySelectorAll('.tab')[idx].classList.add('active');
+  if (tab === 'new' && !editingId) resetForm();
+  if (tab === 'list') renderList();
+}
+
+// ─── TODAY ───
+function renderToday() {
+  const wrap = document.getElementById('today-card-wrap');
+  if (!teachings.length) {
+    wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">📜</div><p>教えがまだ登録されていません</p></div>`;
+    return;
+  }
+  const t = teachings[todayIndex % teachings.length];
+  const tags = (t.tags || []).map(tag => `<span class="today-tag">#${tag}</span>`).join('');
+  wrap.innerHTML = `
+    <div class="today-card">
+      <div class="today-label">✨ 今日の一言</div>
+      <div class="today-text">${t.text}</div>
+      ${t.author ? `<div class="today-author">― ${t.author}</div>` : ''}
+      ${t.source ? `<div class="today-source">${t.source}</div>` : ''}
+      ${tags ? `<div class="today-tags">${tags}</div>` : ''}
+      <button class="btn-shuffle" onclick="shuffleToday()">🔀 別の教えを見る</button>
+    </div>
+    <div style="text-align:center;font-size:0.75rem;color:var(--ink-light);">${todayIndex % teachings.length + 1} / ${teachings.length}件</div>
+  `;
+}
+
+function shuffleToday() {
+  if (teachings.length <= 1) return;
+  let next;
+  do { next = Math.floor(Math.random() * teachings.length); } while (next === todayIndex % teachings.length);
+  todayIndex = next;
+  renderToday();
+}
+
+// ─── SEARCH & FILTER ───
+function onSearch() {
+  searchQuery = document.getElementById('search-input').value.trim();
+  currentPage = 1;
+  applyFilters();
+}
+
+function addTagFilter(tag) {
+  if (!activeTagFilters.includes(tag)) {
+    activeTagFilters.push(tag);
+    currentPage = 1;
+    applyFilters();
+  }
+}
+
+function removeTagFilter(tag) {
+  activeTagFilters = activeTagFilters.filter(t => t !== tag);
+  currentPage = 1;
+  applyFilters();
+}
+
+function applyFilters() {
+  let result = [...teachings];
+
+  // キーワード検索
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    result = result.filter(t =>
+      t.text?.toLowerCase().includes(q) ||
+      t.author?.toLowerCase().includes(q) ||
+      t.source?.toLowerCase().includes(q) ||
+      (t.tags || []).some(tag => tag.toLowerCase().includes(q))
+    );
+  }
+
+  // タグフィルター
+  if (activeTagFilters.length) {
+    result = result.filter(t =>
+      activeTagFilters.every(ft => (t.tags || []).includes(ft))
+    );
+  }
+
+  filteredTeachings = result;
+  renderActiveFilters();
+  renderList();
+}
+
+function renderActiveFilters() {
+  const wrap = document.getElementById('active-filters');
+  if (!wrap) return;
+  wrap.innerHTML = activeTagFilters.map(tag => `
+    <div class="active-filter-tag">
+      #${tag}
+      <button onclick="removeTagFilter('${tag}')">×</button>
+    </div>
+  `).join('');
+}
+
+// ─── LIST ───
+function renderList() {
+  const container = document.getElementById('teachings-list');
+  if (!container) return;
+
+  if (!filteredTeachings.length) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">📜</div><p>該当する教えがありません</p></div>`;
+    document.getElementById('pagination').innerHTML = '';
+    return;
+  }
+
+  const totalPages = Math.ceil(filteredTeachings.length / PAGE_SIZE);
+  if (currentPage > totalPages) currentPage = 1;
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageItems = filteredTeachings.slice(start, start + PAGE_SIZE);
+
+  container.innerHTML = pageItems.map(t => {
+    const tags = (t.tags || []).map(tag =>
+      `<span class="tag ${activeTagFilters.includes(tag) ? 'active-filter' : ''}" onclick="event.stopPropagation();addTagFilter('${tag}')">#${tag}</span>`
+    ).join('');
+    return `
+      <div class="teaching-item" onclick="showDetail('${t.id}')">
+        <div class="teaching-text">${t.text}</div>
+        ${t.author || t.source ? `<div class="teaching-meta">${[t.author, t.source].filter(Boolean).join('　／　')}</div>` : ''}
+        ${tags ? `<div class="teaching-tags">${tags}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  // Pagination
+  const pag = document.getElementById('pagination');
+  if (totalPages <= 1) { pag.innerHTML = ''; return; }
+  pag.innerHTML = `
+    <button class="btn-page" onclick="goPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>← 前へ</button>
+    <span class="page-info">${currentPage} / ${totalPages}</span>
+    <button class="btn-page" onclick="goPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>次へ →</button>
+  `;
+}
+
+function goPage(page) {
+  currentPage = page;
+  renderList();
+  window.scrollTo(0, 0);
+}
+
+// ─── DETAIL ───
+function showDetail(id) {
+  const t = teachings.find(t => t.id === id);
+  if (!t) return;
+  const tags = (t.tags || []).map(tag => `<span class="tag">#${tag}</span>`).join('');
+  document.getElementById('modal-content').innerHTML = `
+    <div class="modal-header">
+      <div class="modal-title">教えの詳細</div>
+      <button class="btn-close" onclick="closeModal()">×</button>
+    </div>
+    <div style="font-family:'Noto Serif JP',serif;font-size:1rem;line-height:1.9;margin-bottom:16px;color:var(--ink);">${t.text}</div>
+    ${t.author ? `<div class="d-label">お名前</div><div class="d-value">${t.author}</div>` : ''}
+    ${t.source ? `<div class="d-label">出典</div><div class="d-value">${t.source}</div>` : ''}
+    ${tags ? `<div class="d-label">タグ</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">${tags}</div>` : ''}
+    <button class="btn-submit" style="margin-top:8px;" onclick="editTeaching('${t.id}')">編集する</button>
+    <button class="btn-remove" style="margin-top:8px;width:100%;padding:8px;" onclick="showConfirm('この教えを削除しますか？',()=>deleteTeaching('${t.id}'))">削除する</button>
+    <button class="btn-add" style="margin-top:6px;" onclick="closeModal()">← 一覧に戻る</button>
+  `;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+// ─── EDIT ───
+function editTeaching(id) {
+  const t = teachings.find(t => t.id === id);
+  if (!t) return;
+  closeModal();
+  editingId = id;
+
+  document.getElementById('form-title').textContent = '📝 教えを編集する';
+  document.getElementById('btn-submit').textContent = '更新する';
+  document.getElementById('btn-back-to-list').style.display = 'block';
+
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(tb => tb.classList.remove('active'));
+  document.getElementById('view-new').classList.add('active');
+  document.querySelectorAll('.tab')[2].classList.add('active');
+
+  document.getElementById('f-text').value = t.text || '';
+  document.getElementById('f-author').value = t.author || '';
+  document.getElementById('f-source').value = t.source || '';
+  document.getElementById('f-tags').value = (t.tags || []).join('、');
+  updateTagPreview();
+}
+
+// ─── SAVE ───
+async function saveTeaching() {
+  const text = document.getElementById('f-text').value.trim();
+  if (!text) { showToast('テキストを入力してください'); return; }
+
+  const rawTags = document.getElementById('f-tags').value;
+  const tags = rawTags
+    .split(/[、,\s]+/)
+    .map(t => t.trim())
+    .filter(Boolean);
+
+  const entry = {
+    id: editingId || 'teaching_' + Date.now(),
+    text,
+    author: document.getElementById('f-author').value.trim() || null,
+    source: document.getElementById('f-source').value.trim() || null,
+    tags: tags.length ? tags : null
+  };
+
+  try {
+    const { error } = await sb.from('senjin_teachings').upsert(entry);
+    if (error) { alert('保存エラー：' + error.message); return; }
+
+    if (editingId) {
+      const idx = teachings.findIndex(t => t.id === editingId);
+      if (idx !== -1) teachings[idx] = entry;
+      showToast('更新しました');
+    } else {
+      teachings.unshift(entry);
+      showToast('登録しました');
+    }
+    applyFilters();
+    renderToday();
+    editingId = null;
+    switchTab('list');
+  } catch(e) {
+    alert('エラー：' + e.message);
+  }
+}
+
+// ─── DELETE ───
+async function deleteTeaching(id) {
+  try {
+    const { error } = await sb.from('senjin_teachings').delete().eq('id', id);
+    if (error) { alert('削除エラー：' + error.message); return; }
+    teachings = teachings.filter(t => t.id !== id);
+    applyFilters();
+    renderToday();
+    closeModal();
+    showToast('削除しました');
+  } catch(e) {
+    alert('エラー：' + e.message);
+  }
+}
+
+// ─── TAG PREVIEW ───
+function updateTagPreview() {
+  const raw = document.getElementById('f-tags').value;
+  const tags = raw.split(/[、,\s]+/).map(t => t.trim()).filter(Boolean);
+  document.getElementById('tag-preview').innerHTML = tags.map(t =>
+    `<span class="tag">#${t}</span>`
+  ).join('');
+}
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('f-tags').addEventListener('input', updateTagPreview);
+});
+
+// ─── RESET ───
+function resetForm() {
+  editingId = null;
+  document.getElementById('f-text').value = '';
+  document.getElementById('f-author').value = '';
+  document.getElementById('f-source').value = '';
+  document.getElementById('f-tags').value = '';
+  document.getElementById('tag-preview').innerHTML = '';
+  document.getElementById('form-title').textContent = '📝 新しい教えを登録';
+  document.getElementById('btn-submit').textContent = '登録する';
+  document.getElementById('btn-back-to-list').style.display = 'none';
+}
+
+// ─── MODAL ───
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modal-overlay')) {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+}
+
+// ─── CONFIRM ───
+function showConfirm(msg, onOk) {
+  const overlay = document.getElementById('confirm-overlay');
+  document.getElementById('confirm-msg').textContent = msg;
+  overlay.classList.add('open');
+  document.getElementById('confirm-ok').onclick = () => { overlay.classList.remove('open'); onOk(); };
+  document.getElementById('confirm-cancel').onclick = () => overlay.classList.remove('open');
+}
+
+// ─── TOAST ───
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+(async () => { await init(); })();
+</script>
+</body>
+</html>
